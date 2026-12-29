@@ -1,0 +1,233 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Exact well-sgs.framer.website color system */
+  --color-canvas: #f8f3dd;
+  --color-surface: #fefefe;
+  --color-surface-warm: #ede5c6;
+  --color-olive: #4a4632;
+  --color-olive-mid: #5e5a3f;
+  --color-olive-soft: #736e4e;
+  --color-ink: #0e0d0b;
+  --color-ink-muted: #4d5051;
+  --color-ink-subtle: #666353;
+  --color-border-hairline: #cfc6a3;
+  --color-border-strong: #a79e7c;
+  --color-sage: #4a4632;
+  --color-sage-hover: #3c3928;
+  --color-sage-soft: #ede5c6;
+  --color-terracotta: #da7756;
+  --color-terracotta-soft: #f3e0d6;
+
+  --font-serif: var(--font-saira-condensed), "Arial Narrow", ui-sans-serif, sans-serif;
+  --font-sans: var(--font-roboto), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-roboto-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #f8f3dd;
+  --bg-surface: #fefefe;
+  --bg-parchment: #ede5c6;
+  --bg-olive: #4a4632;
+  --text-primary: #0e0d0b;
+  --text-secondary: #4d5051;
+  --accent-terracotta: #da7756;
+  --border-hairline: #cfc6a3;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  overflow-x: clip;
+  line-height: 1.6;
+  -webkit-overflow-scrolling: touch;
+  -webkit-tap-highlight-color: transparent;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Native iOS-style numeric alignment */
+.font-editorial-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature Well condensed display typography */
+.font-editorial {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 0.96;
+}
+
+.font-label-mono {
+  font-family: var(--font-mono);
+}
+
+/* Warm earthy photo grading matching Well */
+.editorial-photo {
+  filter: saturate(0.92) contrast(1.04) sepia(0.06);
+}
+
+.editorial-link {
+  transition: opacity 200ms cubic-bezier(0.27, 0, 0.51, 1),
+    color 200ms cubic-bezier(0.27, 0, 0.51, 1);
+}
+
+.editorial-card {
+  transition: transform 220ms cubic-bezier(0.27, 0, 0.51, 1),
+    opacity 200ms cubic-bezier(0.27, 0, 0.51, 1),
+    border-color 200ms cubic-bezier(0.27, 0, 0.51, 1);
+}
+
+.editorial-card:hover {
+  transform: translateY(-2px);
+}
+
+.editorial-btn {
+  transition: background-color 180ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    transform 160ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 180ms ease;
+  touch-action: manipulation;
+}
+
+.editorial-btn:active {
+  transform: scale(0.972);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editorial-link,
+  .editorial-card,
+  .editorial-btn {
+    transition: none;
+  }
+  .editorial-card:hover,
+  .editorial-btn:active {
+    transform: none;
+  }
+}
+
+/* Accessible native disclosure accordion — tonal cards, zero stacked lines */
+.faq-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.faq-accordion details {
+  border-radius: 1rem;
+  background-color: var(--bg-parchment);
+  padding-inline: 1.25rem;
+}
+
+.faq-accordion summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  cursor: pointer;
+  padding-block: 1.15rem;
+  font-size: 1.05rem;
+  line-height: 1.35;
+  color: var(--text-primary);
+  min-height: 52px;
+}
+
+.faq-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-accordion summary .faq-chevron {
+  flex-shrink: 0;
+  color: var(--accent-terracotta);
+  transform: rotate(0deg);
+}
+
+.faq-accordion details[open] > summary .faq-chevron {
+  transform: rotate(90deg);
+}
+
+.faq-accordion details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.faq-accordion details:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .faq-accordion summary .faq-chevron {
+    transition: transform 200ms cubic-bezier(0.27, 0, 0.51, 1);
+  }
+  .faq-accordion details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 240ms;
+    transition-timing-function: cubic-bezier(0.27, 0, 0.51, 1);
+    transition-behavior: allow-discrete;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-terracotta);
+  outline-offset: 2px;
+}
+
+input:user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+  border-color: #93000a;
+}
+
+input:user-valid,
+select:user-valid {
+  border-color: #cfc6a3;
+}
+
+/* Native <dialog> modal scroll containment & backdrop (modern-web-guidance) */
+dialog.booking-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.booking-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(14, 13, 11, 0.56);
+  backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.booking-dialog[open] {
+    animation: booking-dialog-in 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+@keyframes booking-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
