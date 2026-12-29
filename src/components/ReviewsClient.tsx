@@ -1,16 +1,50 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { CheckCircle2, ImagePlus } from "lucide-react";
-import { PROGRAMS, SERVICES, type ClientStory } from "@/lib/site-data";
+import {
+  BadgeCheck,
+  Check,
+  CheckCircle2,
+  Heart,
+  ImagePlus,
+  Link2,
+  PenLine,
+  Share2,
+} from "lucide-react";
+import {
+  FEED_POSTS,
+  PROGRAMS,
+  SERVICES,
+  SITE,
+  type ClientStory,
+  type StoryFeedPost,
+} from "@/lib/site-data";
 
 const EDGE_BASE = process.env.NEXT_PUBLIC_EDGE_FUNCTION_BASE_URL || "";
+const LIKES_STORAGE_KEY = "arisa_story_likes_v1";
+
+function formatShortDate(iso: string) {
+  try {
+    return new Date(iso).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return iso;
+  }
+}
 
 export function ReviewsClient({ stories }: { stories: ClientStory[] }) {
   const [activeSlug, setActiveSlug] = useState<string>("all");
+  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
 
-  // Submission state
+  // Submission state (moderated GitHub pending/ queue)
   const [clientName, setClientName] = useState("");
   const [city, setCity] = useState("");
   const [specialtySlug, setSpecialtySlug] = useState(SERVICES[0].slug);
@@ -25,15 +59,95 @@ export function ReviewsClient({ stories }: { stories: ClientStory[] }) {
   );
   const [submitMessage, setSubmitMessage] = useState("");
 
-  const availableSpecialties = useMemo(() => {
-    const slugs = new Set(stories.map((s) => s.specialtySlug));
-    return SERVICES.filter((s) => slugs.has(s.slug));
+  // Load saved likes & highlight direct permalink (#post-<id>)
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LIKES_STORAGE_KEY);
+      if (saved) setLikedIds(JSON.parse(saved) as Record<string, boolean>);
+    } catch {
+      // ignore storage errors
+    }
+
+    const hash = window.location.hash.replace(/^#/, "");
+    if (hash.startsWith("post-")) {
+      setHighlightedId(hash);
+      requestAnimationFrame(() => {
+        const el = document.getElementById(hash);
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+  }, []);
+
+  // Merge practitioner X-style notes + approved client stories chronologically
+  const allPosts = useMemo<StoryFeedPost[]>(() => {
+    const clientPosts: StoryFeedPost[] = stories.map((story, idx) => ({
+      id: story.id,
+      authorType: "client",
+      authorName: story.clientName,
+      handle: story.city.toLowerCase().replace(/\s+/g, ""),
+      date: story.date,
+      specialty: story.specialty,
+      specialtySlug: story.specialtySlug,
+      body: story.quote,
+      program: story.program,
+      likes: 18 + (idx % 5) * 7,
+      mediaUrl: story.imageUrl,
+      mediaAlt: story.imageUrl ? `Shared by ${story.clientName}` : undefined,
+    }));
+
+    return [...FEED_POSTS, ...clientPosts].sort((a, b) =>
+      b.date.localeCompare(a.date)
+    );
   }, [stories]);
 
-  const filteredStories = useMemo(() => {
-    if (activeSlug === "all") return stories;
-    return stories.filter((s) => s.specialtySlug === activeSlug);
-  }, [activeSlug, stories]);
+  const availableSpecialties = useMemo(() => {
+    const slugs = new Set(allPosts.map((p) => p.specialtySlug));
+    return SERVICES.filter((s) => slugs.has(s.slug));
+  }, [allPosts]);
+
+  const filteredPosts = useMemo(() => {
+    if (activeSlug === "all") return allPosts;
+    return allPosts.filter((p) => p.specialtySlug === activeSlug);
+  }, [activeSlug, allPosts]);
+
+  function toggleLike(postId: string) {
+    setLikedIds((prev) => {
+      const next = { ...prev, [postId]: !prev[postId] };
+      try {
+        window.localStorage.setItem(LIKES_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
+
+  async function handleSharePermalink(post: StoryFeedPost) {
+    const url = `${window.location.origin}/reviews#post-${post.id}`;
+    setHighlightedId(`post-${post.id}`);
+
+    // Prefer native share sheet on mobile iOS when available
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${post.authorName} — Arisa Nutrition`,
+          text: post.body.slice(0, 120),
+          url,
+        });
+        return;
+      } catch {
+        // user cancelled or unavailable — fall back to clipboard copy
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(post.id);
+      setTimeout(() => setCopiedId((curr) => (curr === post.id ? null : curr)), 2200);
+    } catch {
+      window.prompt("Copy this permalink:", url);
+    }
+  }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -74,7 +188,7 @@ export function ReviewsClient({ stories }: { stories: ClientStory[] }) {
       if (!EDGE_BASE) {
         setSubmitStatus("done");
         setSubmitMessage(
-          "Preview mode: review captured cleanly. Connect NEXT_PUBLIC_EDGE_FUNCTION_BASE_URL to commit submissions directly to content/reviews/pending/ via GitHub."
+          "Preview mode: story queued locally. Connect NEXT_PUBLIC_EDGE_FUNCTION_BASE_URL to commit submissions directly to content/reviews/pending/ via GitHub."
         );
         return;
       }
@@ -97,13 +211,13 @@ export function ReviewsClient({ stories }: { stories: ClientStory[] }) {
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
         setSubmitStatus("error");
-        setSubmitMessage(data.error || "Unable to submit review right now.");
+        setSubmitMessage(data.error || "Unable to submit story right now.");
         return;
       }
 
       setSubmitStatus("done");
       setSubmitMessage(
-        "Thank you for sharing your experience. Your note has been placed in the moderation queue for Dt. Aadiba to review before publishing."
+        "Thank you for sharing. Your post is in the moderation queue for Dt. Aadiba to approve."
       );
       setClientName("");
       setCity("");
@@ -112,240 +226,368 @@ export function ReviewsClient({ stories }: { stories: ClientStory[] }) {
       setImageData(null);
     } catch {
       setSubmitStatus("error");
-      setSubmitMessage("Network error while submitting your story. Please try again.");
+      setSubmitMessage("Network error while submitting. Please try again.");
     }
   }
 
   return (
-    <div className="space-y-16">
-      {/* Filter chips */}
-      <div>
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label="Filter client stories by specialty"
-        >
-          <button
-            type="button"
-            onClick={() => setActiveSlug("all")}
-            aria-pressed={activeSlug === "all"}
-            className={`min-h-[40px] rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
-              activeSlug === "all"
-                ? "border-sage bg-sage text-white"
-                : "border-border-hairline bg-surface text-ink-muted hover:text-ink"
-            }`}
-          >
-            All specialties ({stories.length})
-          </button>
-          {availableSpecialties.map((service) => (
-            <button
-              key={service.slug}
-              type="button"
-              onClick={() => setActiveSlug(service.slug)}
-              aria-pressed={activeSlug === service.slug}
-              className={`min-h-[40px] rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
-                activeSlug === service.slug
-                  ? "border-sage bg-sage text-white"
-                  : "border-border-hairline bg-surface text-ink-muted hover:text-ink"
-              }`}
-            >
-              {service.title}
-            </button>
-          ))}
+    <div className="mx-auto max-w-[660px]">
+      {/* X-style profile header card */}
+      <div className="overflow-hidden rounded-[24px] bg-surface-warm">
+        <div className="relative h-28 bg-olive sm:h-36">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,rgba(218,119,86,0.35),transparent_55%)]"
+          />
         </div>
 
-        <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filteredStories.map((story) => (
-            <blockquote
-              key={story.id}
-              className="flex flex-col justify-between rounded-2xl border border-border-hairline bg-surface p-6"
+        <div className="px-5 pb-6 sm:px-7">
+          <div className="-mt-12 flex items-end justify-between gap-4 sm:-mt-14">
+            <div className="relative h-24 w-24 overflow-hidden rounded-full border-4 border-surface-warm bg-canvas sm:h-28 sm:w-28">
+              <Image
+                src="/images/illustrations/aadiba-avatar.jpg"
+                alt="Illustrated portrait avatar of Dt. Aadiba Azeemuddin"
+                fill
+                priority
+                sizes="112px"
+                className="object-cover object-center"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setComposerOpen((prev) => !prev)}
+              className="editorial-btn inline-flex min-h-[40px] items-center gap-2 rounded-full bg-olive px-5 py-2 text-xs font-medium text-canvas hover:bg-terracotta"
             >
-              <div>
-                <Link
-                  href={`/services/${story.specialtySlug}`}
-                  className="inline-block rounded-full bg-terracotta-soft px-3 py-1 text-[11px] font-medium text-[#8E543B]"
-                >
-                  {story.specialty}
-                </Link>
-                <p className="mt-4 font-editorial text-[1.1rem] leading-relaxed text-ink">
-                  “{story.quote}”
-                </p>
-              </div>
-              <footer className="mt-6 border-t border-border-hairline pt-4">
-                <p className="text-sm font-medium text-ink">{story.clientName}</p>
-                <p className="text-xs text-ink-subtle">
-                  {story.city} · {story.program}
-                </p>
-              </footer>
-            </blockquote>
-          ))}
+              <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{composerOpen ? "Close composer" : "Share a story"}</span>
+            </button>
+          </div>
+
+          <div className="mt-4">
+            <h1 className="flex items-center gap-1.5 font-editorial text-3xl uppercase leading-none text-ink">
+              <span>{SITE.practitioner.name}</span>
+              <BadgeCheck className="h-5 w-5 text-terracotta" aria-hidden="true" />
+            </h1>
+            <p className="font-label-mono mt-1 text-xs text-ink-subtle">
+              {SITE.practitioner.instagramHandle} · Arisa Nutrition
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+              Short notes on Indian meals, PCOS, blood sugar, thyroid care, and verified client
+              experiences. Likes and direct permalink sharing are open—no comments to keep the
+              feed calm and spam-free.
+            </p>
+
+            <div className="font-label-mono mt-4 flex flex-wrap gap-5 text-[11px] text-ink-subtle">
+              <span>
+                <strong className="font-medium text-ink">{allPosts.length}</strong> posts
+              </span>
+              <span>
+                <strong className="font-medium text-ink">{stories.length}</strong> client notes
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* First-party moderated submission form */}
-      <section
-        id="share-story"
-        className="rounded-2xl border border-border-hairline bg-surface p-6 sm:p-8"
-      >
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-terracotta">
-          Worked with Arisa Nutrition?
-        </p>
-        <h2 className="mt-2 font-editorial text-2xl font-medium text-ink sm:text-3xl">
-          Share your experience
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-          Submitted stories enter a moderated pending queue before appearing publicly—no fake
-          anonymous dumps or third-party scraping.
-        </p>
+      {/* Collapsible X-style composer for moderated client submissions */}
+      {composerOpen ? (
+        <section
+          aria-label="Share your story"
+          className="mt-5 rounded-[24px] bg-surface p-5 sm:p-6"
+        >
+          <p className="font-editorial text-xl uppercase text-ink">Post your experience</p>
+          <p className="mt-1 text-xs text-ink-subtle">
+            Submitted stories go to a moderated queue before appearing in the feed.
+          </p>
 
-        {submitStatus === "done" ? (
-          <div className="mt-6 flex items-start gap-3 rounded-xl bg-sage-soft p-5 text-sm text-sage">
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-            <p>{submitMessage}</p>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="mt-6 grid gap-5 sm:grid-cols-2">
-            <div>
-              <label htmlFor="review-name" className="block text-sm font-medium text-ink">
-                Name or initials
-              </label>
-              <input
-                id="review-name"
-                type="text"
-                required
-                maxLength={60}
-                value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
-                placeholder="e.g., Ananya R."
-                className="mt-1.5 min-h-[48px] w-full rounded-lg border border-border-strong bg-canvas px-4 text-sm text-ink"
-              />
+          {submitStatus === "done" ? (
+            <div className="mt-4 flex items-start gap-3 rounded-xl bg-surface-warm p-4 text-sm text-olive">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <p>{submitMessage}</p>
             </div>
-
-            <div>
-              <label htmlFor="review-city" className="block text-sm font-medium text-ink">
-                City
-              </label>
-              <input
-                id="review-city"
-                type="text"
-                required
-                maxLength={50}
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g., Hyderabad"
-                className="mt-1.5 min-h-[48px] w-full rounded-lg border border-border-strong bg-canvas px-4 text-sm text-ink"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="review-specialty" className="block text-sm font-medium text-ink">
-                Specialty focus
-              </label>
-              <select
-                id="review-specialty"
-                value={specialtySlug}
-                onChange={(e) => setSpecialtySlug(e.target.value)}
-                className="mt-1.5 min-h-[48px] w-full rounded-lg border border-border-strong bg-canvas px-3.5 text-sm text-ink"
-              >
-                {SERVICES.map((s) => (
-                  <option key={s.slug} value={s.slug}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="review-program" className="block text-sm font-medium text-ink">
-                Program completed
-              </label>
-              <select
-                id="review-program"
-                value={program}
-                onChange={(e) => setProgram(e.target.value)}
-                className="mt-1.5 min-h-[48px] w-full rounded-lg border border-border-strong bg-canvas px-3.5 text-sm text-ink"
-              >
-                {PROGRAMS.map((p) => (
-                  <option key={p.id} value={p.name}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label htmlFor="review-quote" className="block text-sm font-medium text-ink">
-                Your experience
-              </label>
+          ) : (
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
               <textarea
-                id="review-quote"
+                id="story-quote"
                 required
                 minLength={20}
                 maxLength={600}
-                rows={4}
+                rows={3}
                 value={quote}
                 onChange={(e) => setQuote(e.target.value)}
-                placeholder="Share what changed in your routine, meals, or energy..."
-                className="mt-1.5 w-full rounded-lg border border-border-strong bg-canvas px-4 py-3 text-sm text-ink"
+                placeholder="What changed in your meals, routine, or energy?"
+                className="w-full rounded-xl bg-canvas px-4 py-3 text-sm text-ink placeholder:text-ink-subtle"
               />
-            </div>
 
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="review-image"
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border-strong bg-canvas px-4 py-3 text-sm text-ink-muted hover:text-ink"
-              >
-                <ImagePlus className="h-4 w-4 text-sage" aria-hidden="true" />
-                <span>
-                  {imageData ? `Attached: ${imageData.name}` : "Optional screenshot or meal photo (max 2 MB)"}
-                </span>
-              </label>
-              <input
-                id="review-image"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleFileChange}
-                className="sr-only"
-              />
-            </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  required
+                  maxLength={60}
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  placeholder="Your name or initials"
+                  className="min-h-[44px] w-full rounded-xl bg-canvas px-3.5 text-sm text-ink"
+                />
+                <input
+                  type="text"
+                  required
+                  maxLength={50}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="City"
+                  className="min-h-[44px] w-full rounded-xl bg-canvas px-3.5 text-sm text-ink"
+                />
+                <select
+                  aria-label="Specialty focus"
+                  value={specialtySlug}
+                  onChange={(e) => setSpecialtySlug(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl bg-canvas px-3.5 text-sm text-ink"
+                >
+                  {SERVICES.map((s) => (
+                    <option key={s.slug} value={s.slug}>
+                      {s.title}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Program completed"
+                  value={program}
+                  onChange={(e) => setProgram(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl bg-canvas px-3.5 text-sm text-ink"
+                >
+                  {PROGRAMS.map((p) => (
+                    <option key={p.id} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            <div className="sm:col-span-2">
-              <label className="flex items-start gap-3 text-sm text-ink-muted">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-surface-warm px-4 py-2 text-xs font-medium text-ink">
+                  <ImagePlus className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+                  <span>{imageData ? imageData.name : "Optional image (max 2 MB)"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleFileChange}
+                    className="sr-only"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={submitStatus === "submitting"}
+                  className="editorial-btn inline-flex min-h-[40px] items-center rounded-full bg-terracotta px-6 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-canvas hover:opacity-90 disabled:opacity-60"
+                >
+                  {submitStatus === "submitting" ? "Posting..." : "Submit post"}
+                </button>
+              </div>
+
+              <label className="flex items-start gap-2.5 text-xs text-ink-muted">
                 <input
                   type="checkbox"
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
                   required
-                  className="mt-1 h-4 w-4 rounded border-border-strong accent-sage"
+                  className="mt-0.5 h-4 w-4 accent-olive"
                 />
                 <span>
-                  I consent to Arisa Nutrition displaying my name/initials, city, program, and
-                  submitted note on this website after moderation.
+                  I consent to Arisa Nutrition displaying my name/initials, city, and note on
+                  this feed after moderation.
                 </span>
               </label>
-            </div>
 
-            {submitStatus === "error" && submitMessage ? (
-              <p
-                role="alert"
-                className="sm:col-span-2 rounded-lg border border-terracotta/40 bg-terracotta-soft px-4 py-3 text-sm text-[#7A3F29]"
-              >
-                {submitMessage}
-              </p>
-            ) : null}
+              {submitStatus === "error" && submitMessage ? (
+                <p role="alert" className="text-xs font-medium text-[#93000a]">
+                  {submitMessage}
+                </p>
+              ) : null}
+            </form>
+          )}
+        </section>
+      ) : null}
 
-            <div className="sm:col-span-2">
-              <button
-                type="submit"
-                disabled={submitStatus === "submitting"}
-                className="editorial-btn inline-flex min-h-[48px] items-center justify-center rounded-full bg-sage px-7 py-3 text-sm font-medium text-white hover:bg-sage-hover disabled:opacity-60"
-              >
-                {submitStatus === "submitting" ? "Submitting..." : "Submit for review"}
-              </button>
-            </div>
-          </form>
-        )}
-      </section>
+      {/* X-style specialty filter pills */}
+      <div
+        className="mt-6 flex gap-2 overflow-x-auto pb-2"
+        role="group"
+        aria-label="Filter feed by specialty"
+      >
+        <button
+          type="button"
+          onClick={() => setActiveSlug("all")}
+          aria-pressed={activeSlug === "all"}
+          className={`shrink-0 min-h-[38px] rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+            activeSlug === "all"
+              ? "bg-olive text-canvas"
+              : "bg-surface-warm text-ink-muted hover:text-ink"
+          }`}
+        >
+          All posts
+        </button>
+        {availableSpecialties.map((service) => (
+          <button
+            key={service.slug}
+            type="button"
+            onClick={() => setActiveSlug(service.slug)}
+            aria-pressed={activeSlug === service.slug}
+            className={`shrink-0 min-h-[38px] rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+              activeSlug === service.slug
+                ? "bg-olive text-canvas"
+                : "bg-surface-warm text-ink-muted hover:text-ink"
+            }`}
+          >
+            {service.title}
+          </button>
+        ))}
+      </div>
+
+      {/* Single-column X-style feed (likes + permalink share, NO comments) */}
+      <div className="mt-4 space-y-4">
+        {filteredPosts.map((post) => {
+          const isLiked = Boolean(likedIds[post.id]);
+          const likeCount = post.likes + (isLiked ? 1 : 0);
+          const isHighlighted = highlightedId === `post-${post.id}`;
+          const isCopied = copiedId === post.id;
+
+          return (
+            <article
+              key={post.id}
+              id={`post-${post.id}`}
+              className={`rounded-[22px] p-5 transition-colors duration-300 sm:p-6 ${
+                isHighlighted ? "bg-[#f0e2c6] ring-2 ring-terracotta/50" : "bg-surface"
+              }`}
+            >
+              <div className="flex gap-3.5">
+                {/* Avatar */}
+                {post.authorType === "practitioner" ? (
+                  <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-surface-warm">
+                    <Image
+                      src="/images/illustrations/aadiba-avatar.jpg"
+                      alt="Dt. Aadiba Azeemuddin"
+                      fill
+                      sizes="44px"
+                      className="object-cover object-center"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-olive font-editorial text-lg uppercase text-canvas">
+                    {post.authorName.charAt(0)}
+                  </div>
+                )}
+
+                {/* Post content */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="font-semibold text-ink">{post.authorName}</span>
+                    {post.verified ? (
+                      <BadgeCheck
+                        className="h-4 w-4 shrink-0 self-center text-terracotta"
+                        aria-label="Verified practitioner"
+                      />
+                    ) : null}
+                    <span className="font-label-mono text-xs text-ink-subtle">
+                      @{post.handle.replace(/^@/, "")}
+                    </span>
+                    <span className="text-xs text-ink-subtle">·</span>
+                    <a
+                      href={`#post-${post.id}`}
+                      onClick={() => setHighlightedId(`post-${post.id}`)}
+                      className="font-label-mono text-[11px] text-ink-subtle hover:underline"
+                    >
+                      {formatShortDate(post.date)}
+                    </a>
+                  </div>
+
+                  <p className="mt-2 whitespace-pre-line text-[0.98rem] leading-relaxed text-ink">
+                    {post.body}
+                  </p>
+
+                  {post.mediaUrl ? (
+                    <div className="relative mt-3.5 aspect-[4/3] overflow-hidden rounded-2xl bg-canvas">
+                      <Image
+                        src={post.mediaUrl}
+                        alt={post.mediaAlt || post.specialty}
+                        fill
+                        sizes="(max-width: 768px) 84vw, 540px"
+                        className="object-cover object-center"
+                      />
+                    </div>
+                  ) : null}
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/services/${post.specialtySlug}`}
+                      className="rounded-full bg-surface-warm px-3 py-1 text-[11px] font-medium text-olive hover:bg-olive hover:text-canvas transition-colors"
+                    >
+                      {post.specialty}
+                    </Link>
+                    {post.program ? (
+                      <span className="text-[11px] text-ink-subtle">{post.program}</span>
+                    ) : null}
+                  </div>
+
+                  {/* Action row: Like count + Share Permalink ONLY (no commenting) */}
+                  <div className="mt-4 flex items-center gap-6">
+                    <button
+                      type="button"
+                      onClick={() => toggleLike(post.id)}
+                      aria-pressed={isLiked}
+                      aria-label={isLiked ? "Unlike post" : "Like post"}
+                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                        isLiked
+                          ? "bg-terracotta-soft text-terracotta"
+                          : "text-ink-subtle hover:bg-surface-warm hover:text-ink"
+                      }`}
+                    >
+                      <Heart
+                        className={`h-4 w-4 ${isLiked ? "fill-terracotta text-terracotta" : ""}`}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span className="font-editorial-num">{likeCount}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSharePermalink(post)}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ink-subtle transition-colors hover:bg-surface-warm hover:text-ink"
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check className="h-4 w-4 text-olive" aria-hidden="true" />
+                          <span className="text-olive">Link copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          <span>Share</span>
+                        </>
+                      )}
+                    </button>
+
+                    <a
+                      href={`#post-${post.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleSharePermalink(post);
+                      }}
+                      className="ml-auto inline-flex items-center gap-1 text-[11px] text-ink-subtle hover:text-ink"
+                      aria-label="Copy permalink"
+                    >
+                      <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Permalink</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

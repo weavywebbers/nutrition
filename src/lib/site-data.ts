@@ -60,6 +60,22 @@ export interface ProcessStep {
   description: string;
 }
 
+export interface StoryFeedPost {
+  id: string;
+  authorType: "practitioner" | "client";
+  authorName: string;
+  handle: string;
+  verified?: boolean;
+  date: string;
+  specialty: string;
+  specialtySlug: string;
+  body: string;
+  mediaUrl?: string;
+  mediaAlt?: string;
+  likes: number;
+  program?: string;
+}
+
 export interface ClientStory {
   id: string;
   clientName: string;
@@ -668,6 +684,79 @@ export const HOME_FAQS: FaqItem[] = [
     question: "Is nutrition consulting a substitute for my doctor's advice?",
     answer:
       "No. Arisa Nutrition provides evidence-informed dietary and lifestyle education. Consultations do not replace medical diagnosis, emergency care, or prescribed medications. Always consult your physician before adjusting any medical treatment.",
+  },
+];
+
+export const FEED_POSTS: StoryFeedPost[] = [
+  {
+    id: "pcos-rice-note",
+    authorType: "practitioner",
+    authorName: "Dt. Aadiba Azeemuddin",
+    handle: "@dt.aadiba",
+    verified: true,
+    date: "2026-12-21",
+    specialty: "PCOS & PCOD Care",
+    specialtySlug: "pcos-pcod",
+    body: "Quick reminder for anyone newly diagnosed with PCOS: you do not have to quit rice or roti. Pair a measured portion with thick dal, cooked sabzi, and curd or eggs. Notice how different your 4 PM energy feels within a week.",
+    mediaUrl: "/images/illustrations/pcos.jpg",
+    mediaAlt: "Editorial illustration of dal, leafy greens, and sesame seeds",
+    likes: 48,
+  },
+  {
+    id: "thyroid-chai-window",
+    authorType: "practitioner",
+    authorName: "Dt. Aadiba Azeemuddin",
+    handle: "@dt.aadiba",
+    verified: true,
+    date: "2026-12-14",
+    specialty: "Thyroid Care",
+    specialtySlug: "thyroid-care",
+    body: "If you take a morning thyroid tablet, try keeping a 45–60 minute gap with plain water before your first cup of chai or coffee. One tiny routine shift often makes absorption noticeably steadier.",
+    mediaUrl: "/images/illustrations/thyroid.jpg",
+    mediaAlt: "Editorial illustration of morning chai spaced from water under a rising terracotta sun",
+    likes: 62,
+  },
+  {
+    id: "diet-camp-2-recap",
+    authorType: "practitioner",
+    authorName: "Dt. Aadiba Azeemuddin",
+    handle: "@dt.aadiba",
+    verified: true,
+    date: "2026-11-29",
+    specialty: "Diabetes Support",
+    specialtySlug: "diabetes",
+    body: "Wrapped up Diet Camp 2.0 this week. Most questions at the desk were surprisingly simple: when to eat fruit, how much rice fits with sugar readings, and what to pack for long workdays. Practical beats perfection every time.",
+    mediaUrl: "/images/achievements/diet-camp-2.jpg",
+    mediaAlt: "Community nutrition consultation desk during Diet Camp 2.0",
+    likes: 74,
+  },
+  {
+    id: "gut-dinner-tip",
+    authorType: "practitioner",
+    authorName: "Dt. Aadiba Azeemuddin",
+    handle: "@dt.aadiba",
+    verified: true,
+    date: "2026-11-11",
+    specialty: "Gut Health",
+    specialtySlug: "gut-health",
+    body: "If raw salads make you feel bloated at night, pause them for two weeks. Switch to lightly cooked sabzi with jeera and ginger or a small bowl of warm moong khichdi. Your gut usually prefers warm, cooked fiber late in the evening.",
+    mediaUrl: "/images/illustrations/gut-health.jpg",
+    mediaAlt: "Editorial illustration of warm khichdi, ginger slices, and fennel seeds",
+    likes: 53,
+  },
+  {
+    id: "maasika-2-recap",
+    authorType: "practitioner",
+    authorName: "Dt. Aadiba Azeemuddin",
+    handle: "@dt.aadiba",
+    verified: true,
+    date: "2026-10-18",
+    specialty: "PCOS & PCOD Care",
+    specialtySlug: "pcos-pcod",
+    body: "Grateful for the honest small-group conversations with students at Maasika Mohatsav 2.0. Talking openly about iron-rich snacks, cramps, and irregular cycles early saves years of confusion later.",
+    mediaUrl: "/images/achievements/maasika-mohatsav-2.jpg",
+    mediaAlt: "Small-group interactive nutrition discussion at Maasika Mohatsav 2.0",
+    likes: 89,
   },
 ];
 

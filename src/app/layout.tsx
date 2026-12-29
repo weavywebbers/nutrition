@@ -74,7 +74,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Arisa Nutrition | Dt. Aadiba Azeemuddin",
     description: SITE.description,
-    images: ["/images/aadiba-portrait.jpg"],
+    images: ["/images/illustrations/aadiba-avatar.jpg"],
   },
   icons: {
     icon: "/favicon.svg",
