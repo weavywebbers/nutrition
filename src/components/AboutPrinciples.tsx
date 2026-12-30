@@ -46,13 +46,19 @@ export function AboutPrinciples() {
             </p>
           </div>
 
-          <div className="mt-8">
+          <div className="mx-auto mt-8 max-w-xl">
             <p className="font-label-mono text-[10px] uppercase tracking-[0.14em] text-ink-subtle">
               Qualifications
             </p>
-            <ul className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-ink-muted sm:text-sm">
+            <ul className="mx-auto mt-3.5 grid w-fit gap-x-8 gap-y-2.5 text-left text-sm text-ink-muted sm:grid-cols-2">
               {SITE.practitioner.credentials.map((credential) => (
-                <li key={credential}>— {credential}</li>
+                <li key={credential} className="flex items-start gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="mt-[0.48rem] h-1.5 w-1.5 shrink-0 rounded-full bg-terracotta"
+                  />
+                  <span>{credential}</span>
+                </li>
               ))}
             </ul>
           </div>

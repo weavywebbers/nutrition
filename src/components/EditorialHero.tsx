@@ -15,7 +15,13 @@ export function EditorialHero() {
             <div className="relative z-10 flex flex-col justify-between p-6 sm:p-10 lg:col-span-7 lg:p-12">
               <div>
                 <p className="font-label-mono text-[11px] uppercase tracking-[0.14em] text-surface-warm/90">
-                  {SITE.practitioner.name} · {SITE.practitioner.role}
+                  <span className="block sm:inline">{SITE.practitioner.name}</span>
+                  <span className="hidden sm:inline" aria-hidden="true">
+                    {" "}·{" "}
+                  </span>
+                  <span className="mt-0.5 block sm:mt-0 sm:inline">
+                    {SITE.practitioner.role}
+                  </span>
                 </p>
                 <h1 className="mt-4 font-editorial text-[3rem] uppercase leading-[0.9] tracking-[-0.03em] text-canvas sm:text-[4.8rem] lg:text-[5.6rem]">
                   Food &amp; Clinical

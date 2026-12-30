@@ -52,18 +52,52 @@ export function SpecialtiesStrip() {
           </p>
         </div>
 
-        {/* Well-style alternating Image Tile / Text Tile checkerboard */}
+        {/* True alternating Light / Dark checkerboard across all breakpoints */}
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {SERVICES.map((service, index) => {
             const img = SERVICE_IMAGES[service.slug];
-            const isDark = index % 3 === 1;
+            // Mobile/tablet (1–2 cols): strict odd/even alternation (L, D, L, D...)
+            // Desktop (4 cols): woven checkerboard (Row 1: L D L D · Row 2: D L D L)
+            const isDarkMobile = index % 2 === 1;
+            const isDarkDesktop = (Math.floor(index / 4) + (index % 4)) % 2 === 1;
+
+            const cardBg = isDarkMobile
+              ? isDarkDesktop
+                ? "bg-olive text-canvas"
+                : "bg-olive text-canvas lg:bg-surface-warm lg:text-ink"
+              : isDarkDesktop
+                ? "bg-surface-warm text-ink lg:bg-olive lg:text-canvas"
+                : "bg-surface-warm text-ink";
+
+            const metaColor = isDarkMobile
+              ? isDarkDesktop
+                ? "text-surface-warm/80"
+                : "text-surface-warm/80 lg:text-ink-subtle"
+              : isDarkDesktop
+                ? "text-ink-subtle lg:text-surface-warm/80"
+                : "text-ink-subtle";
+
+            const arrowColor = isDarkMobile
+              ? isDarkDesktop
+                ? "text-terracotta"
+                : "text-terracotta lg:text-olive"
+              : isDarkDesktop
+                ? "text-olive lg:text-terracotta"
+                : "text-olive";
+
+            const bodyColor = isDarkMobile
+              ? isDarkDesktop
+                ? "text-canvas/85"
+                : "text-canvas/85 lg:text-ink-muted"
+              : isDarkDesktop
+                ? "text-ink-muted lg:text-canvas/85"
+                : "text-ink-muted";
+
             return (
               <Link
                 key={service.slug}
                 href={`/services/${service.slug}`}
-                className={`editorial-card group flex flex-col overflow-hidden rounded-2xl ${
-                  isDark ? "bg-olive text-canvas" : "bg-surface-warm text-ink"
-                }`}
+                className={`editorial-card group flex flex-col overflow-hidden rounded-2xl ${cardBg}`}
               >
                 <div className="relative aspect-[4/3] overflow-hidden bg-canvas">
                   <Image
@@ -78,16 +112,12 @@ export function SpecialtiesStrip() {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <span
-                        className={`font-label-mono text-[10px] uppercase tracking-[0.12em] ${
-                          isDark ? "text-surface-warm/80" : "text-ink-subtle"
-                        }`}
+                        className={`font-label-mono text-[10px] uppercase tracking-[0.12em] ${metaColor}`}
                       >
                         0{index + 1} · {service.tag}
                       </span>
                       <ArrowUpRight
-                        className={`h-4 w-4 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${
-                          isDark ? "text-terracotta" : "text-olive"
-                        }`}
+                        className={`h-4 w-4 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${arrowColor}`}
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
@@ -95,11 +125,7 @@ export function SpecialtiesStrip() {
                     <h3 className="mt-3 font-editorial text-[1.85rem] uppercase leading-[0.98]">
                       {service.symptomLead}
                     </h3>
-                    <p
-                      className={`mt-2.5 text-sm leading-relaxed ${
-                        isDark ? "text-canvas/85" : "text-ink-muted"
-                      }`}
-                    >
+                    <p className={`mt-2.5 text-sm leading-relaxed ${bodyColor}`}>
                       {service.shortDescription}
                     </p>
                   </div>

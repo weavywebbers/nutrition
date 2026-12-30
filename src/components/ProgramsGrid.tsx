@@ -61,12 +61,20 @@ export function ProgramsGrid({ showCompareLink = true }: { showCompareLink?: boo
                     </p>
 
                     <ul
-                      className={`mt-7 space-y-2.5 text-sm ${
+                      className={`mt-7 space-y-3 text-sm ${
                         highlighted ? "text-canvas/90" : "text-ink-muted"
                       }`}
                     >
                       {program.inclusions.map((item) => (
-                        <li key={item}>— {item}</li>
+                        <li key={item} className="flex items-start gap-2.5 leading-snug">
+                          <span
+                            aria-hidden="true"
+                            className={`mt-[0.42rem] h-1.5 w-1.5 shrink-0 rounded-full ${
+                              highlighted ? "bg-terracotta" : "bg-olive"
+                            }`}
+                          />
+                          <span>{item}</span>
+                        </li>
                       ))}
                     </ul>
                   </div>

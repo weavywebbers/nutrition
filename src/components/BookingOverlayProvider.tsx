@@ -1,23 +1,16 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
-import { Clock, Lock, Mail, X } from "lucide-react";
-import { SITE } from "@/lib/site-data";
-import { BookingForm } from "./BookingForm";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUpRight, X } from "lucide-react";
 
-interface OpenOptions {
-  program?: string;
-  goal?: string;
-}
+const CAL_URL = "https://cal.com/zerodegreelabs/15min";
+const CAL_EMBED_URL = `${CAL_URL}?embed=true&layout=month_view&theme=light`;
 
 export function BookingOverlayProvider({ children }: { children: React.ReactNode }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const [openOptions, setOpenOptions] = useState<OpenOptions>({});
   const [isOpen, setIsOpen] = useState(false);
 
-  const openOverlay = useCallback((opts: OpenOptions = {}) => {
-    setOpenOptions(opts);
+  const openOverlay = useCallback(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (!dialog.open) {
@@ -33,7 +26,6 @@ export function BookingOverlayProvider({ children }: { children: React.ReactNode
     }
   }, []);
 
-  // Sync React state on native close (Esc, back gesture, form button)
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -45,7 +37,7 @@ export function BookingOverlayProvider({ children }: { children: React.ReactNode
 
     dialog.addEventListener("close", handleClose);
 
-    // Progressive enhancement light-dismiss fallback where closedBy is unsupported (Safari)
+    // Safari fallback for light-dismiss when closedBy is unsupported
     let cleanupFallback = () => {};
     if (!("closedBy" in HTMLDialogElement.prototype)) {
       const outside = (e: PointerEvent) => {
@@ -76,7 +68,7 @@ export function BookingOverlayProvider({ children }: { children: React.ReactNode
     };
   }, []);
 
-  // Intercept any normal left-click on links targeting /book across the entire site
+  // Intercept normal left-clicks on any /book link sitewide
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
@@ -88,14 +80,9 @@ export function BookingOverlayProvider({ children }: { children: React.ReactNode
       const rawHref = anchor.getAttribute("href");
       if (!rawHref) return;
 
-      // Match /book and /book?... relative links only
       if (rawHref === "/book" || rawHref.startsWith("/book?")) {
         e.preventDefault();
-        const url = new URL(rawHref, window.location.origin);
-        openOverlay({
-          program: url.searchParams.get("program") || undefined,
-          goal: url.searchParams.get("goal") || undefined,
-        });
+        openOverlay();
       }
     };
 
@@ -112,103 +99,54 @@ export function BookingOverlayProvider({ children }: { children: React.ReactNode
         id="booking-overlay-dialog"
         aria-labelledby="booking-overlay-title"
         {...({ closedby: "any" } as Record<string, string>)}
-        className="booking-dialog m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-[980px] overflow-hidden rounded-[26px] bg-canvas p-0 text-ink shadow-[0_32px_90px_rgba(14,13,11,0.28)]"
+        className="booking-dialog m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-[1040px] overflow-hidden rounded-[26px] bg-canvas p-0 text-ink shadow-[0_32px_90px_rgba(14,13,11,0.28)]"
       >
-        <div className="grid max-h-[92dvh] overflow-y-auto md:grid-cols-12">
-          {/* Left editorial split pane (deep olive) */}
-          <aside className="flex flex-col justify-between bg-olive p-6 text-canvas sm:p-8 md:col-span-5 md:p-9">
+        <div className="flex max-h-[92dvh] flex-col">
+          {/* Compact overlay header */}
+          <div className="flex items-center justify-between gap-4 bg-olive px-5 py-4 text-canvas sm:px-7">
             <div>
-              <p className="font-label-mono text-[10px] uppercase tracking-[0.14em] text-surface-warm/80">
-                Arisa Nutrition · Private Intake
-              </p>
               <h1
                 id="booking-overlay-title"
-                className="mt-3 font-editorial text-[2.4rem] uppercase leading-[0.92] text-canvas sm:text-[3rem]"
+                className="font-editorial text-2xl uppercase leading-none text-canvas sm:text-[1.85rem]"
               >
-                Let’s plan your first call
+                Book a 15-min intro call
               </h1>
-              <p className="mt-4 text-sm leading-relaxed text-canvas/85">
-                Share your goal, preferred program, and a good time window. Pricing and open
-                video-call slots come back privately by email.
+              <p className="mt-1 text-xs text-surface-warm/80">
+                Choose a slot below via Cal.com · Arisa Nutrition
               </p>
             </div>
 
-            <div className="mt-8 space-y-5">
-              <ul className="space-y-3 text-xs text-canvas/80">
-                <li className="flex items-start gap-2.5">
-                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-terracotta" aria-hidden="true" />
-                  <span>Detailed health notes stay locked until email verification.</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-terracotta" aria-hidden="true" />
-                  <span>Typical reply within 1–2 business days.</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-terracotta" aria-hidden="true" />
-                  <a
-                    href={`mailto:${SITE.practitioner.email}`}
-                    className="underline decoration-canvas/35 underline-offset-2 hover:text-canvas"
-                  >
-                    {SITE.practitioner.email}
-                  </a>
-                </li>
-              </ul>
-
-              <div className="flex items-center gap-3 pt-2">
-                <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-olive-mid">
-                  <Image
-                    src={SITE.practitioner.portrait}
-                    alt={SITE.practitioner.name}
-                    fill
-                    sizes="48px"
-                    className="editorial-photo object-cover object-top"
-                  />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-canvas">{SITE.practitioner.name}</p>
-                  <p className="text-xs text-canvas/70">
-                    {SITE.practitioner.role} · {SITE.practitioner.experience}
-                  </p>
-                </div>
-              </div>
+            <div className="flex items-center gap-2">
+              <a
+                href={CAL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden items-center gap-1 rounded-full bg-olive-mid px-3.5 py-2 text-xs font-medium text-canvas hover:bg-terracotta sm:inline-flex"
+              >
+                Open in new tab
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <button
+                type="button"
+                onClick={closeOverlay}
+                aria-label="Close booking dialog"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-warm text-ink transition-colors hover:bg-terracotta hover:text-canvas"
+              >
+                <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
             </div>
-          </aside>
+          </div>
 
-          {/* Right form pane (butter-cream) */}
-          <div className="relative bg-canvas p-6 sm:p-8 md:col-span-7 md:p-9">
-            <button
-              type="button"
-              onClick={closeOverlay}
-              aria-label="Close booking form"
-              className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-warm text-ink transition-colors hover:bg-terracotta hover:text-canvas"
-            >
-              <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-
-            <div className="pr-10">
-              <p className="font-editorial text-2xl uppercase leading-none text-ink">
-                Request pricing &amp; availability
-              </p>
-              <p className="mt-1.5 text-xs text-ink-subtle">
-                No WhatsApp spam. Every new consultation begins here.
-              </p>
-            </div>
-
-            <div className="mt-6">
-              {isOpen ? (
-                <Suspense
-                  fallback={
-                    <p className="py-6 text-sm text-ink-muted">Loading consultation form...</p>
-                  }
-                >
-                  <BookingForm
-                    compact
-                    initialProgramProp={openOptions.program}
-                    initialGoalProp={openOptions.goal}
-                  />
-                </Suspense>
-              ) : null}
-            </div>
+          {/* Embedded Cal.com scheduler */}
+          <div className="relative h-[74dvh] min-h-[520px] w-full flex-1 bg-canvas">
+            {isOpen ? (
+              <iframe
+                src={CAL_EMBED_URL}
+                title="Book a 15-minute call with Arisa Nutrition"
+                className="h-full w-full border-0"
+                allow="camera; microphone; fullscreen; payment"
+              />
+            ) : null}
           </div>
         </div>
       </dialog>
